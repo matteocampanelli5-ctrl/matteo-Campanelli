@@ -35,7 +35,9 @@ load_dotenv()
 CLAUDE_MODEL = os.getenv("CLAUDE_MODEL", "claude-sonnet-4-5")
 LOGGER = logging.getLogger("matnot.reminders")
 CRON_SECRET = os.getenv("CRON_SECRET", "")
-API_SECRET = os.getenv("API_SECRET", "")
+# strip() : un espace ou un retour à la ligne copié avec la valeur dans Vercel
+# ne doit pas rendre le mot de passe impossible à saisir.
+API_SECRET = os.getenv("API_SECRET", "").strip()
 
 # Les heures dites à l'oral ("19h") sont des heures locales pour
 # l'utilisateur, pas UTC : on les interprète dans ce fuseau avant de les
@@ -55,7 +57,7 @@ def _require_api_key(x_api_key: str | None = Header(default=None)) -> None:
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="API_SECRET n'est pas configurée sur le serveur.",
         )
-    if not x_api_key or not secrets.compare_digest(x_api_key.encode("utf-8"), API_SECRET.encode("utf-8")):
+    if not x_api_key or not secrets.compare_digest(x_api_key.strip().encode("utf-8"), API_SECRET.encode("utf-8")):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Clé API invalide ou manquante.",
