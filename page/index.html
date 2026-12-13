@@ -1,0 +1,2252 @@
+<!DOCTYPE html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="MatNot organise vos notes, listes et rendez-vous."
+    />
+    <title>MatNot — Notes, listes et rendez-vous</title>
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="icon" href="/apple-touch-icon.png" />
+    <meta name="theme-color" content="#09090b" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="MatNot" />
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #09090b;
+        --surface: #121216;
+        --surface-raised: #1a1a20;
+        --surface-hover: #22222a;
+        --border: #2b2b35;
+        --text: #f4f2f8;
+        --muted: #a09daa;
+        --accent: #7c5cff;
+        --accent-strong: #957cff;
+        --accent-soft: rgba(124, 92, 255, 0.16);
+        --danger: #ff6b81;
+        --success: #65d6a2;
+        --shadow: 0 24px 70px rgba(0, 0, 0, 0.32);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-width: 320px;
+        background:
+          radial-gradient(circle at 12% -8%, rgba(124, 92, 255, 0.16), transparent 34rem),
+          var(--bg);
+        color: var(--text);
+        font-family:
+          Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+          "Segoe UI", sans-serif;
+      }
+
+      button,
+      input,
+      select,
+      textarea {
+        font: inherit;
+      }
+
+      button {
+        border: 0;
+        cursor: pointer;
+      }
+
+      button:focus-visible,
+      input:focus-visible,
+      select:focus-visible,
+      textarea:focus-visible {
+        outline: 3px solid rgba(149, 124, 255, 0.45);
+        outline-offset: 2px;
+      }
+
+      .app-shell {
+        width: min(1120px, calc(100% - 36px));
+        margin: 0 auto;
+        padding: 40px 0 120px;
+      }
+
+      .topbar {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 24px;
+        margin-bottom: 34px;
+      }
+
+      .eyebrow {
+        margin: 0 0 8px;
+        color: var(--accent-strong);
+        font-size: 0.78rem;
+        font-weight: 800;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+      }
+
+      h1,
+      h2,
+      p {
+        margin-top: 0;
+      }
+
+      h1 {
+        margin-bottom: 10px;
+        font-size: clamp(2.3rem, 6vw, 4.5rem);
+        letter-spacing: -0.065em;
+        line-height: 0.95;
+      }
+
+      .subtitle {
+        max-width: 560px;
+        margin-bottom: 0;
+        color: var(--muted);
+        font-size: 1rem;
+        line-height: 1.6;
+      }
+
+      .docs-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 14px;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        color: var(--text);
+        font-size: 0.88rem;
+        text-decoration: none;
+        transition: border-color 160ms ease, background 160ms ease;
+      }
+
+      .docs-link:hover {
+        border-color: var(--accent);
+        background: var(--accent-soft);
+      }
+
+      .toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        margin-bottom: 22px;
+        padding: 6px;
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        background: rgba(18, 18, 22, 0.84);
+        box-shadow: var(--shadow);
+      }
+
+      .tabs {
+        display: flex;
+        gap: 4px;
+        overflow-x: auto;
+      }
+
+      .tab {
+        flex: 0 0 auto;
+        padding: 10px 14px;
+        border-radius: 11px;
+        background: transparent;
+        color: var(--muted);
+        font-weight: 700;
+        transition: background 160ms ease, color 160ms ease;
+      }
+
+      .tab:hover,
+      .tab.active {
+        background: var(--accent-soft);
+        color: var(--text);
+      }
+
+      .refresh-button {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        flex: 0 0 auto;
+        padding: 10px 14px;
+        border-radius: 11px;
+        background: var(--surface-raised);
+        color: var(--muted);
+        font-weight: 700;
+      }
+
+      .refresh-button:hover {
+        color: var(--text);
+      }
+
+      .notification-button {
+        background: var(--accent-soft);
+        color: var(--accent-strong);
+      }
+
+      .toolbar-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .status {
+        min-height: 24px;
+        margin: 0 0 16px;
+        color: var(--muted);
+        font-size: 0.9rem;
+      }
+
+      .status.error {
+        color: var(--danger);
+      }
+
+      .status.success {
+        color: var(--success);
+      }
+
+      .items-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 16px;
+      }
+
+      .item-card {
+        position: relative;
+        min-height: 180px;
+        padding: 22px;
+        border: 1px solid var(--border);
+        border-radius: 22px;
+        background: linear-gradient(145deg, rgba(26, 26, 32, 0.98), rgba(16, 16, 20, 0.98));
+        box-shadow: 0 16px 45px rgba(0, 0, 0, 0.2);
+      }
+
+      .item-card:hover {
+        border-color: #464052;
+      }
+
+      .card-header {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 14px;
+        margin-bottom: 18px;
+      }
+
+      .card-type {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        color: var(--accent-strong);
+        font-size: 0.76rem;
+        font-weight: 800;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+      }
+
+      .card-type::before {
+        display: inline-block;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: currentColor;
+        content: "";
+      }
+
+      .delete-button {
+        padding: 5px 8px;
+        border-radius: 8px;
+        background: transparent;
+        color: #77737f;
+        font-size: 1.05rem;
+        line-height: 1;
+      }
+
+      .delete-button:hover {
+        background: rgba(255, 107, 129, 0.12);
+        color: var(--danger);
+      }
+
+      .card-actions {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+      }
+
+      .edit-button {
+        padding: 5px 8px;
+        border-radius: 8px;
+        background: transparent;
+        color: #77737f;
+        font-size: 0.95rem;
+        line-height: 1;
+      }
+
+      .edit-button:hover {
+        background: rgba(139, 124, 246, 0.14);
+        color: var(--accent-strong);
+      }
+
+      .undo-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        margin-bottom: 16px;
+        padding: 12px 16px;
+        border-radius: 12px;
+        background: rgba(139, 124, 246, 0.12);
+        border: 1px solid rgba(139, 124, 246, 0.3);
+        color: var(--text);
+        font-size: 0.9rem;
+      }
+
+      .voice-confirm-bar {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+      }
+
+      .voice-confirm-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+      }
+
+      .voice-confirm-actions {
+        display: flex;
+        flex: 0 0 auto;
+        gap: 8px;
+      }
+
+      .voice-confirm-progress-track {
+        height: 4px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.08);
+        overflow: hidden;
+      }
+
+      .voice-confirm-progress-fill {
+        height: 100%;
+        width: 100%;
+        background: var(--accent);
+        transform-origin: left;
+        transition: transform linear;
+      }
+
+      .item-content {
+        margin-bottom: 18px;
+        color: var(--text);
+        font-size: 1.03rem;
+        line-height: 1.55;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+
+      .list-title {
+        margin: -2px 0 18px;
+        color: var(--text);
+        font-size: 1.15rem;
+        letter-spacing: -0.02em;
+      }
+
+      .meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        color: var(--muted);
+        font-size: 0.82rem;
+      }
+
+      .meta-pill {
+        padding: 6px 9px;
+        border-radius: 8px;
+        background: rgba(255, 255, 255, 0.05);
+      }
+
+      .checklist {
+        display: grid;
+        gap: 11px;
+        margin: 0 0 18px;
+        padding: 0;
+        list-style: none;
+      }
+
+      .checklist-item {
+        display: flex;
+        align-items: flex-start;
+        gap: 11px;
+        color: var(--text);
+        line-height: 1.45;
+      }
+
+      .checklist-item input {
+        width: 18px;
+        height: 18px;
+        flex: 0 0 auto;
+        margin: 2px 0 0;
+        accent-color: var(--accent);
+      }
+
+      .checklist-item.completed span {
+        color: var(--muted);
+        text-decoration: line-through;
+      }
+
+      .empty-state {
+        grid-column: 1 / -1;
+        padding: 70px 24px;
+        border: 1px dashed var(--border);
+        border-radius: 22px;
+        color: var(--muted);
+        text-align: center;
+      }
+
+      .empty-state strong {
+        display: block;
+        margin-bottom: 8px;
+        color: var(--text);
+        font-size: 1.1rem;
+      }
+
+      .items-grid[hidden] {
+        display: none;
+      }
+
+      /* --- Vue semaine (cours + rendez-vous) --- */
+      .week-view { display: none; }
+      .week-view:not([hidden]) { display: block; }
+      .week-hint {
+        margin: 0 0 12px;
+        padding: 10px 14px;
+        border: 1px dashed var(--border);
+        border-radius: 12px;
+        color: var(--muted);
+        font-size: 0.85rem;
+      }
+      .week-scroll { overflow-x: auto; }
+      .week-table {
+        display: grid;
+        grid-template-columns: 44px repeat(7, minmax(92px, 1fr));
+        min-width: 700px;
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        background: var(--surface);
+        overflow: hidden;
+      }
+      .week-head {
+        padding: 8px 4px;
+        text-align: center;
+        font-size: 0.8rem;
+        color: var(--muted);
+        border-bottom: 1px solid var(--border);
+        border-left: 1px solid var(--border);
+      }
+      .week-head strong { display: block; color: var(--text); font-size: 1rem; }
+      .week-head.today strong { color: var(--accent-strong); }
+      .week-allday {
+        min-height: 26px;
+        padding: 3px;
+        border-left: 1px solid var(--border);
+        border-bottom: 1px solid var(--border);
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+      }
+      .week-hours { position: relative; }
+      .week-hour-label {
+        position: absolute;
+        right: 6px;
+        transform: translateY(-50%);
+        font-size: 0.7rem;
+        color: var(--muted);
+      }
+      .week-col {
+        position: relative;
+        border-left: 1px solid var(--border);
+        background-image: linear-gradient(var(--border) 1px, transparent 1px);
+      }
+      .week-col.today { background-color: rgba(124, 92, 255, 0.05); }
+      .week-now {
+        position: absolute;
+        left: 0;
+        right: 0;
+        height: 2px;
+        background: var(--danger);
+        z-index: 3;
+      }
+      .week-event {
+        position: absolute;
+        left: 2px;
+        right: 2px;
+        overflow: hidden;
+        padding: 3px 5px;
+        border-radius: 7px;
+        font-size: 0.72rem;
+        line-height: 1.2;
+        border-left: 3px solid;
+        cursor: default;
+        z-index: 2;
+      }
+      .week-event.allday { position: static; }
+      .week-event strong { display: block; font-weight: 600; }
+      .week-event span { color: var(--muted); }
+      .week-event.cours { background: rgba(101, 214, 162, 0.14); border-color: var(--success); }
+      .week-event.rendez-vous { background: var(--accent-soft); border-color: var(--accent); cursor: pointer; }
+      .week-event.note { background: rgba(255, 196, 92, 0.14); border-color: #ffc45c; cursor: pointer; }
+
+      .calendar-view {
+        display: none;
+      }
+
+      .calendar-view:not([hidden]) {
+        display: block;
+      }
+
+      .calendar-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 16px;
+      }
+
+      .calendar-title {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+
+      .calendar-title h2 {
+        margin: 0;
+        font-size: 1.3rem;
+        letter-spacing: -0.02em;
+        text-transform: capitalize;
+      }
+
+      .calendar-nav-button {
+        display: grid;
+        place-items: center;
+        width: 38px;
+        height: 38px;
+        border-radius: 10px;
+        background: var(--surface-raised);
+        color: var(--text);
+        font-size: 1.2rem;
+      }
+
+      .calendar-nav-button:hover {
+        background: var(--surface-hover);
+      }
+
+      .calendar-today-button {
+        padding: 7px 12px;
+        border-radius: 9px;
+        background: var(--accent-soft);
+        color: var(--accent-strong);
+        font-size: 0.82rem;
+        font-weight: 700;
+      }
+
+      .calendar-today-button:hover {
+        background: rgba(124, 92, 255, 0.26);
+      }
+
+      .calendar-weekdays {
+        display: grid;
+        grid-template-columns: repeat(7, minmax(0, 1fr));
+        gap: 8px;
+        margin-bottom: 8px;
+        color: var(--muted);
+        font-size: 0.76rem;
+        font-weight: 700;
+        text-align: center;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+      }
+
+      .calendar-grid {
+        display: grid;
+        grid-template-columns: repeat(7, minmax(0, 1fr));
+        gap: 8px;
+        margin-bottom: 24px;
+      }
+
+      .calendar-day {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 6px;
+        min-height: 64px;
+        padding: 8px 4px;
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        background: var(--surface);
+        color: var(--text);
+        transition: border-color 160ms ease, background 160ms ease;
+      }
+
+      .calendar-day:hover {
+        border-color: #464052;
+        background: var(--surface-raised);
+      }
+
+      .calendar-day.outside {
+        color: var(--muted);
+        opacity: 0.45;
+      }
+
+      .calendar-day.today .calendar-day-number {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        background: var(--accent);
+        color: white;
+      }
+
+      .calendar-day.selected {
+        border-color: var(--accent);
+        background: var(--accent-soft);
+      }
+
+      .calendar-day-number {
+        font-size: 0.9rem;
+        font-weight: 700;
+      }
+
+      .calendar-day-dots {
+        display: flex;
+        gap: 4px;
+      }
+
+      .calendar-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--accent);
+      }
+
+      .calendar-dot-note {
+        background: #65d6a2;
+      }
+
+      .calendar-dot-liste {
+        background: #ffd166;
+      }
+
+      .calendar-dot-rendez-vous {
+        background: #ff6b81;
+      }
+
+      .calendar-day-details h3 {
+        margin-bottom: 14px;
+        font-size: 1.05rem;
+        text-transform: capitalize;
+      }
+
+      .floating-actions {
+        position: fixed;
+        right: 28px;
+        bottom: 28px;
+        z-index: 5;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+
+      .fab {
+        display: grid;
+        width: 58px;
+        height: 58px;
+        place-items: center;
+        border-radius: 18px;
+        background: var(--accent);
+        box-shadow: 0 12px 30px rgba(124, 92, 255, 0.35);
+        color: white;
+        font-size: 1.5rem;
+        font-weight: 800;
+        transition: transform 160ms ease, background 160ms ease;
+      }
+
+      .fab:hover {
+        background: var(--accent-strong);
+        transform: translateY(-3px);
+      }
+
+      .fab svg {
+        width: 23px;
+        height: 23px;
+        fill: currentColor;
+      }
+
+      .fab.mic {
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        background: var(--surface-raised);
+        color: var(--accent-strong);
+      }
+
+      .fab.mic.listening {
+        background: #352348;
+        color: #ff8fab;
+        animation: pulse 1.2s ease-in-out infinite;
+      }
+
+      @keyframes pulse {
+        50% {
+          box-shadow: 0 0 0 10px rgba(255, 107, 129, 0.08);
+        }
+      }
+
+      .modal-backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: 10;
+        display: grid;
+        place-items: center;
+        padding: 20px;
+        background: rgba(0, 0, 0, 0.7);
+        backdrop-filter: blur(8px);
+      }
+
+      .modal-backdrop[hidden] {
+        display: none;
+      }
+
+      .modal {
+        width: min(520px, 100%);
+        max-height: calc(100vh - 40px);
+        overflow: auto;
+        padding: 26px;
+        border: 1px solid var(--border);
+        border-radius: 24px;
+        background: var(--surface);
+        box-shadow: var(--shadow);
+      }
+
+      .modal-header {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 16px;
+        margin-bottom: 24px;
+      }
+
+      .modal h2 {
+        margin-bottom: 7px;
+        font-size: 1.5rem;
+      }
+
+      .modal-description {
+        margin-bottom: 0;
+        color: var(--muted);
+        font-size: 0.9rem;
+        line-height: 1.5;
+      }
+
+      .close-button {
+        width: 34px;
+        height: 34px;
+        border-radius: 9px;
+        background: var(--surface-raised);
+        color: var(--muted);
+        font-size: 1.3rem;
+      }
+
+      .field {
+        display: grid;
+        gap: 8px;
+        margin-bottom: 17px;
+      }
+
+      .field label {
+        color: var(--muted);
+        font-size: 0.84rem;
+        font-weight: 700;
+      }
+
+      .field input,
+      .field select,
+      .field textarea {
+        width: 100%;
+        padding: 12px 13px;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        outline: 0;
+        background: var(--surface-raised);
+        color: var(--text);
+      }
+
+      .field textarea {
+        min-height: 120px;
+        resize: vertical;
+      }
+
+      .field input:focus,
+      .field select:focus,
+      .field textarea:focus {
+        border-color: var(--accent);
+      }
+
+      .appointment-fields {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+      }
+
+      .modal-actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 10px;
+        margin-top: 24px;
+      }
+
+      .button {
+        padding: 11px 16px;
+        border-radius: 11px;
+        font-weight: 800;
+      }
+
+      .button.secondary {
+        background: var(--surface-raised);
+        color: var(--muted);
+      }
+
+      .button.primary {
+        background: var(--accent);
+        color: white;
+      }
+
+      .button:hover {
+        filter: brightness(1.1);
+      }
+
+      @media (max-width: 760px) {
+        .app-shell {
+          width: min(100% - 24px, 600px);
+          padding-top: 26px;
+        }
+
+        .topbar {
+          display: block;
+          margin-bottom: 26px;
+        }
+
+        .docs-link {
+          margin-top: 18px;
+        }
+
+        .toolbar {
+          align-items: stretch;
+          flex-direction: column;
+        }
+
+        .tabs {
+          width: 100%;
+        }
+
+        .refresh-button {
+          justify-content: center;
+        }
+
+        .toolbar-actions {
+          width: 100%;
+          flex-direction: column;
+        }
+
+        .toolbar-actions .refresh-button {
+          width: 100%;
+        }
+
+        .items-grid {
+          grid-template-columns: 1fr;
+        }
+
+        .calendar-day {
+          min-height: 48px;
+          padding: 6px 2px;
+        }
+
+        .calendar-day-number {
+          font-size: 0.78rem;
+        }
+
+        .floating-actions {
+          right: 18px;
+          bottom: 18px;
+        }
+      }
+
+      @media (max-width: 420px) {
+        .appointment-fields {
+          grid-template-columns: 1fr;
+          gap: 0;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="app-shell">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">Votre espace personnel</p>
+          <h1>MatNot</h1>
+          <p class="subtitle">
+            Capturez vos idées, organisez vos listes et gardez vos rendez-vous
+            au même endroit.
+          </p>
+        </div>
+        <a class="docs-link" href="/docs" target="_blank" rel="noreferrer">
+          Documentation API <span aria-hidden="true">↗</span>
+        </a>
+      </header>
+
+      <section class="toolbar" aria-label="Filtres et actions">
+        <nav class="tabs" aria-label="Filtrer les éléments">
+          <button class="tab active" type="button" data-filter="all">Tout</button>
+          <button class="tab" type="button" data-filter="note">Notes</button>
+          <button class="tab" type="button" data-filter="liste">Listes</button>
+          <button class="tab" type="button" data-filter="rendez-vous">RDV</button>
+          <button class="tab" type="button" data-filter="week">Semaine</button>
+          <button class="tab" type="button" data-filter="calendar">Calendrier</button>
+        </nav>
+        <div class="toolbar-actions">
+          <button
+            class="refresh-button notification-button"
+            id="notifications-button"
+            type="button"
+            hidden
+          >
+            <span aria-hidden="true">🔔</span> Activer les rappels
+          </button>
+          <button class="refresh-button" id="refresh-button" type="button">
+            <span aria-hidden="true">↻</span> Actualiser
+          </button>
+        </div>
+      </section>
+
+      <p class="status" id="status" role="status" aria-live="polite"></p>
+      <div class="undo-bar" id="undo-bar" role="status" aria-live="polite" hidden>
+        <span id="undo-message">Élément supprimé.</span>
+        <button class="button secondary" id="undo-button" type="button">
+          Annuler
+        </button>
+      </div>
+      <div
+        class="undo-bar voice-confirm-bar"
+        id="voice-confirm-bar"
+        role="status"
+        aria-live="polite"
+        hidden
+      >
+        <div class="voice-confirm-top">
+          <span id="voice-confirm-message"></span>
+          <div class="voice-confirm-actions">
+            <button class="button secondary" id="voice-confirm-no" type="button">
+              Non, corriger
+            </button>
+            <button class="button primary" id="voice-confirm-yes" type="button">
+              Oui, c'est bon
+            </button>
+          </div>
+        </div>
+        <div class="voice-confirm-progress-track">
+          <div class="voice-confirm-progress-fill" id="voice-confirm-progress"></div>
+        </div>
+      </div>
+      <section class="items-grid" id="items-grid" aria-live="polite"></section>
+
+      <section class="week-view" id="week-view" hidden>
+        <div class="calendar-header">
+          <button class="calendar-nav-button" id="week-prev" type="button" aria-label="Semaine précédente">‹</button>
+          <div class="calendar-title">
+            <h2 id="week-label"></h2>
+            <button class="calendar-today-button" id="week-today" type="button">Cette semaine</button>
+          </div>
+          <button class="calendar-nav-button" id="week-next" type="button" aria-label="Semaine suivante">›</button>
+        </div>
+        <p class="week-hint" id="week-hint" hidden></p>
+        <div class="week-scroll"><div class="week-table" id="week-table"></div></div>
+        <div class="calendar-day-details" id="week-details" hidden>
+          <div class="items-grid" id="week-details-items"></div>
+        </div>
+      </section>
+      <section class="calendar-view" id="calendar-view" hidden>
+        <div class="calendar-header">
+          <button
+            class="calendar-nav-button"
+            id="calendar-prev"
+            type="button"
+            aria-label="Mois précédent"
+          >
+            ‹
+          </button>
+          <div class="calendar-title">
+            <h2 id="calendar-month-label"></h2>
+            <button
+              class="calendar-today-button"
+              id="calendar-today"
+              type="button"
+            >
+              Aujourd'hui
+            </button>
+          </div>
+          <button
+            class="calendar-nav-button"
+            id="calendar-next"
+            type="button"
+            aria-label="Mois suivant"
+          >
+            ›
+          </button>
+        </div>
+        <div class="calendar-weekdays">
+          <span>Lun</span><span>Mar</span><span>Mer</span><span>Jeu</span
+          ><span>Ven</span><span>Sam</span><span>Dim</span>
+        </div>
+        <div class="calendar-grid" id="calendar-grid"></div>
+        <div class="calendar-day-details" id="calendar-day-details" hidden>
+          <h3 id="calendar-day-title"></h3>
+          <div class="items-grid" id="calendar-day-items"></div>
+        </div>
+      </section>
+    </main>
+
+    <div class="floating-actions" aria-label="Actions rapides">
+      <button
+        class="fab mic"
+        id="mic-button"
+        type="button"
+        title="Dicter une transcription"
+        aria-label="Dicter une transcription"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path
+            d="M12 15.5a3.5 3.5 0 0 0 3.5-3.5V6a3.5 3.5 0 1 0-7 0v6a3.5 3.5 0 0 0 3.5 3.5Zm5-3.5a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21H8v1h8v-1h-3v-2.08A7 7 0 0 0 19 12h-2Z"
+          />
+        </svg>
+      </button>
+      <button
+        class="fab"
+        id="add-button"
+        type="button"
+        title="Ajouter un élément"
+        aria-label="Ajouter un élément"
+      >
+        <span aria-hidden="true">+</span>
+      </button>
+    </div>
+
+    <div
+      class="modal-backdrop"
+      id="modal-backdrop"
+      role="presentation"
+      hidden
+    >
+      <section
+        class="modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="modal-title"
+      >
+        <div class="modal-header">
+          <div>
+            <h2 id="modal-title">Ajouter un élément</h2>
+            <p class="modal-description" id="modal-description">
+              Ajoutez une note, une liste ou un rendez-vous à votre espace.
+            </p>
+          </div>
+          <button
+            class="close-button"
+            id="close-modal"
+            type="button"
+            aria-label="Fermer"
+          >
+            ×
+          </button>
+        </div>
+
+        <form id="item-form">
+          <div class="field">
+            <label for="item-category">Catégorie</label>
+            <select id="item-category" name="category">
+              <option value="note">Note</option>
+              <option value="liste">Liste</option>
+              <option value="rendez-vous">Rendez-vous</option>
+            </select>
+          </div>
+
+          <div class="field" id="list-title-field" hidden>
+            <label for="item-title">Titre <span>(optionnel)</span></label>
+            <input
+              id="item-title"
+              name="title"
+              type="text"
+              placeholder="Courses"
+            />
+          </div>
+
+          <div class="field">
+            <label for="item-content" id="content-label">Contenu</label>
+            <textarea
+              id="item-content"
+              name="content"
+              required
+              placeholder="Écrivez votre note..."
+            ></textarea>
+          </div>
+
+          <div class="appointment-fields" id="appointment-fields" hidden>
+            <div class="field">
+              <label for="item-date">Date <span>(optionnel)</span></label>
+              <input id="item-date" name="date" type="text" placeholder="jeudi" />
+            </div>
+            <div class="field">
+              <label for="item-time">Heure <span>(optionnel)</span></label>
+              <input id="item-time" name="heure" type="text" placeholder="15h" />
+            </div>
+          </div>
+
+          <div class="modal-actions">
+            <button class="button secondary" id="cancel-modal" type="button">
+              Annuler
+            </button>
+            <button class="button primary" id="submit-button" type="submit">
+              Ajouter
+            </button>
+          </div>
+        </form>
+      </section>
+    </div>
+
+    <script>
+      // Mot de passe d'accès (valeur de API_SECRET sur Vercel) : demandé une
+      // seule fois, puis gardé sur cet appareil. Le serveur ne l'envoie jamais.
+      const KEY_STORAGE = "matnot_cle_acces";
+      let API_KEY = "";
+      try {
+        API_KEY = localStorage.getItem(KEY_STORAGE) || "";
+      } catch {
+        // Stockage indisponible (navigation privée) : on redemandera.
+      }
+
+      function askApiKey(message) {
+        const value = window.prompt(message || "Mot de passe MatNot :") || "";
+        API_KEY = value.trim();
+        try {
+          if (API_KEY) localStorage.setItem(KEY_STORAGE, API_KEY);
+          else localStorage.removeItem(KEY_STORAGE);
+        } catch {
+          // Rien à faire : la clé reste en mémoire pour cette visite.
+        }
+        return API_KEY;
+      }
+
+      const now = new Date();
+
+      function mondayOf(date) {
+        const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+        d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+        return d;
+      }
+
+      const state = {
+        items: [],
+        filter: "all",
+        editingItemId: null,
+        pendingDeletes: new Map(),
+        calendarMonth: new Date(now.getFullYear(), now.getMonth(), 1),
+        weekStart: mondayOf(now),
+        cours: new Map(), // "AAAA-MM-JJ" du lundi -> liste des cours de la semaine
+        coursConfigure: true,
+        selectedDay: null,
+      };
+
+      const elements = {
+        grid: document.querySelector("#items-grid"),
+        status: document.querySelector("#status"),
+        modal: document.querySelector("#modal-backdrop"),
+        modalTitle: document.querySelector("#modal-title"),
+        modalDescription: document.querySelector("#modal-description"),
+        form: document.querySelector("#item-form"),
+        category: document.querySelector("#item-category"),
+        title: document.querySelector("#item-title"),
+        listTitleField: document.querySelector("#list-title-field"),
+        content: document.querySelector("#item-content"),
+        contentLabel: document.querySelector("#content-label"),
+        date: document.querySelector("#item-date"),
+        time: document.querySelector("#item-time"),
+        appointmentFields: document.querySelector("#appointment-fields"),
+        micButton: document.querySelector("#mic-button"),
+        notificationsButton: document.querySelector("#notifications-button"),
+        submitButton: document.querySelector("#submit-button"),
+        undoBar: document.querySelector("#undo-bar"),
+        undoMessage: document.querySelector("#undo-message"),
+        undoButton: document.querySelector("#undo-button"),
+        voiceConfirmBar: document.querySelector("#voice-confirm-bar"),
+        voiceConfirmMessage: document.querySelector("#voice-confirm-message"),
+        voiceConfirmYes: document.querySelector("#voice-confirm-yes"),
+        voiceConfirmNo: document.querySelector("#voice-confirm-no"),
+        voiceConfirmProgress: document.querySelector("#voice-confirm-progress"),
+        calendarView: document.querySelector("#calendar-view"),
+        weekView: document.querySelector("#week-view"),
+        weekTable: document.querySelector("#week-table"),
+        weekLabel: document.querySelector("#week-label"),
+        weekHint: document.querySelector("#week-hint"),
+        weekDetails: document.querySelector("#week-details"),
+        weekDetailsItems: document.querySelector("#week-details-items"),
+        calendarGrid: document.querySelector("#calendar-grid"),
+        calendarMonthLabel: document.querySelector("#calendar-month-label"),
+        calendarPrev: document.querySelector("#calendar-prev"),
+        calendarNext: document.querySelector("#calendar-next"),
+        calendarToday: document.querySelector("#calendar-today"),
+        calendarDayDetails: document.querySelector("#calendar-day-details"),
+        calendarDayTitle: document.querySelector("#calendar-day-title"),
+        calendarDayItems: document.querySelector("#calendar-day-items"),
+      };
+
+      function setStatus(message = "", type = "") {
+        elements.status.textContent = message;
+        elements.status.className = `status ${type}`.trim();
+      }
+
+      async function request(path, options = {}, retried = false) {
+        if (!API_KEY && !askApiKey()) {
+          throw new Error("Mot de passe requis.");
+        }
+        const response = await fetch(path, {
+          headers: {
+            "Content-Type": "application/json",
+            "X-API-Key": API_KEY,
+            ...(options.headers || {}),
+          },
+          ...options,
+        });
+
+        if (response.status === 401 && !retried) {
+          if (askApiKey("Mot de passe incorrect ou changé. Mot de passe MatNot :")) {
+            return request(path, options, true);
+          }
+        }
+
+        if (!response.ok) {
+          let detail = `Erreur HTTP ${response.status}`;
+          try {
+            const error = await response.json();
+            detail = error.detail || detail;
+          } catch {
+            // La réponse d'erreur ne contient pas toujours du JSON.
+          }
+          throw new Error(detail);
+        }
+
+        if (response.status === 204) {
+          return null;
+        }
+        return response.json();
+      }
+
+      function urlBase64ToUint8Array(value) {
+        const padding = "=".repeat((4 - (value.length % 4)) % 4);
+        const base64 = (value + padding).replace(/-/g, "+").replace(/_/g, "/");
+        const rawData = window.atob(base64);
+        return Uint8Array.from([...rawData].map((character) => character.charCodeAt(0)));
+      }
+
+      async function setupPushNotifications() {
+        const supported =
+          window.isSecureContext &&
+          "Notification" in window &&
+          "serviceWorker" in navigator &&
+          "PushManager" in window;
+        if (!supported) return;
+
+        try {
+          const registration = await navigator.serviceWorker.getRegistration("/");
+          const subscription = registration
+            ? await registration.pushManager.getSubscription()
+            : null;
+          if (!subscription) {
+            elements.notificationsButton.hidden = false;
+          }
+        } catch {
+          elements.notificationsButton.hidden = false;
+        }
+      }
+
+      async function activatePushNotifications() {
+        const button = elements.notificationsButton;
+        button.disabled = true;
+        try {
+          if (Notification.permission === "denied") {
+            throw new Error(
+              "Les notifications sont bloquées. Autorisez-les dans les réglages de votre navigateur.",
+            );
+          }
+
+          const permission = await Notification.requestPermission();
+          if (permission !== "granted") {
+            throw new Error("La permission de notification n'a pas été accordée.");
+          }
+
+          const registration = await navigator.serviceWorker.register(
+            "/service-worker.js",
+            { scope: "/" },
+          );
+          await navigator.serviceWorker.ready;
+          const { publicKey } = await request("/vapid-public-key");
+          const subscription =
+            (await registration.pushManager.getSubscription()) ||
+            (await registration.pushManager.subscribe({
+              userVisibleOnly: true,
+              applicationServerKey: urlBase64ToUint8Array(publicKey),
+            }));
+
+          await request("/subscribe", {
+            method: "POST",
+            body: JSON.stringify(subscription.toJSON()),
+          });
+          button.hidden = true;
+          setStatus("Les rappels de rendez-vous sont activés.", "success");
+        } catch (error) {
+          setStatus(error.message, "error");
+        } finally {
+          button.disabled = false;
+        }
+      }
+
+      function categoryLabel(category) {
+        return {
+          note: "Note",
+          liste: "Liste",
+          "rendez-vous": "Rendez-vous",
+        }[category] || category;
+      }
+
+      function formatCreatedAt(value) {
+        if (!value) return "";
+        const date = new Date(value);
+        if (Number.isNaN(date.getTime())) return "";
+        return new Intl.DateTimeFormat("fr-FR", {
+          dateStyle: "medium",
+          timeStyle: "short",
+        }).format(date);
+      }
+
+      function renderChecklist(item) {
+        const content = Array.isArray(item.content)
+          ? item.content
+          : [{ text: String(item.content || ""), completed: false }];
+        const list = document.createElement("ul");
+        list.className = "checklist";
+
+        content.forEach((entry, index) => {
+          const listItem = document.createElement("li");
+          listItem.className = "checklist-item";
+          if (entry.completed) listItem.classList.add("completed");
+
+          const checkbox = document.createElement("input");
+          checkbox.type = "checkbox";
+          checkbox.checked = Boolean(entry.completed);
+          checkbox.setAttribute(
+            "aria-label",
+            `Marquer « ${entry.text} » comme terminée`,
+          );
+          checkbox.addEventListener("change", async () => {
+            checkbox.disabled = true;
+            try {
+              await request(
+                `/items/${encodeURIComponent(item.id)}/checklist/${index}`,
+                {
+                  method: "PATCH",
+                  body: JSON.stringify({ completed: checkbox.checked }),
+                },
+              );
+              await loadItems(false);
+            } catch (error) {
+              checkbox.checked = !checkbox.checked;
+              setStatus(error.message, "error");
+            } finally {
+              checkbox.disabled = false;
+            }
+          });
+
+          const text = document.createElement("span");
+          text.textContent = entry.text;
+          listItem.append(checkbox, text);
+          list.append(listItem);
+        });
+        return list;
+      }
+
+      function renderCard(item) {
+        const card = document.createElement("article");
+        card.className = "item-card";
+
+        const header = document.createElement("div");
+        header.className = "card-header";
+
+        const type = document.createElement("span");
+        type.className = "card-type";
+        type.textContent = categoryLabel(item.category);
+
+        const actions = document.createElement("div");
+        actions.className = "card-actions";
+
+        const editButton = document.createElement("button");
+        editButton.className = "edit-button";
+        editButton.type = "button";
+        editButton.title = "Modifier cet élément";
+        editButton.setAttribute("aria-label", "Modifier cet élément");
+        editButton.textContent = "✎";
+        editButton.addEventListener("click", () => openEditModal(item));
+
+        const deleteButton = document.createElement("button");
+        deleteButton.className = "delete-button";
+        deleteButton.type = "button";
+        deleteButton.title = "Supprimer cet élément";
+        deleteButton.setAttribute("aria-label", "Supprimer cet élément");
+        deleteButton.textContent = "×";
+        deleteButton.addEventListener("click", () => deleteItem(item.id));
+
+        actions.append(editButton, deleteButton);
+        header.append(type, actions);
+
+        card.append(header);
+
+        if (item.category === "liste") {
+          if (item.title) {
+            const title = document.createElement("h3");
+            title.className = "list-title";
+            title.textContent = item.title;
+            card.append(title);
+          }
+          card.append(renderChecklist(item));
+        } else {
+          const content = document.createElement("div");
+          content.className = "item-content";
+          content.textContent = item.content;
+          card.append(content);
+        }
+
+        const meta = document.createElement("div");
+        meta.className = "meta";
+
+        if (item.category === "rendez-vous" || item.category === "note") {
+          if (item.date) {
+            const date = document.createElement("span");
+            date.className = "meta-pill";
+            date.textContent = `Date · ${item.date}`;
+            meta.append(date);
+          }
+          if (item.heure) {
+            const time = document.createElement("span");
+            time.className = "meta-pill";
+            time.textContent = `Heure · ${item.heure}`;
+            meta.append(time);
+          }
+        }
+
+        const created = formatCreatedAt(item.created_at);
+        if (created) {
+          const createdLabel = document.createElement("span");
+          createdLabel.className = "meta-pill";
+          createdLabel.textContent = created;
+          meta.append(createdLabel);
+        }
+
+        card.append(meta);
+        return card;
+      }
+
+      function renderItems() {
+        elements.grid.replaceChildren();
+        const visibleItems = state.items.filter(
+          (item) =>
+            !state.pendingDeletes.has(item.id) &&
+            (state.filter === "all" || item.category === state.filter),
+        );
+
+        if (!visibleItems.length) {
+          const empty = document.createElement("div");
+          empty.className = "empty-state";
+          const title = document.createElement("strong");
+          title.textContent =
+            state.filter === "all"
+              ? "Votre espace est vide"
+              : "Aucun élément dans cette catégorie";
+          const description = document.createElement("span");
+          description.textContent =
+            "Utilisez le bouton + ou le micro pour commencer.";
+          empty.append(title, description);
+          elements.grid.append(empty);
+          return;
+        }
+
+        visibleItems.forEach((item) => {
+          elements.grid.append(renderCard(item));
+        });
+      }
+
+      const WEEKDAY_LABELS = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
+      const MONTH_LABELS = [
+        "Janvier", "Février", "Mars", "Avril", "Mai", "Juin",
+        "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre",
+      ];
+
+      function dateKey(date) {
+        const year = date.getFullYear();
+        const month = String(date.getMonth() + 1).padStart(2, "0");
+        const day = String(date.getDate()).padStart(2, "0");
+        return `${year}-${month}-${day}`;
+      }
+
+      function getItemDate(item) {
+        // reminder_at porte une date résolue (rendez-vous, ou note avec une
+        // expression temporelle comme « demain ») ; sinon on retombe sur la
+        // date de création.
+        const raw = item.reminder_at || item.created_at;
+        if (!raw) return null;
+        const date = new Date(raw);
+        return Number.isNaN(date.getTime()) ? null : date;
+      }
+
+      function groupItemsByDate() {
+        const map = new Map();
+        state.items.forEach((item) => {
+          if (state.pendingDeletes.has(item.id)) return;
+          const date = getItemDate(item);
+          if (!date) return;
+          const key = dateKey(date);
+          if (!map.has(key)) map.set(key, []);
+          map.get(key).push(item);
+        });
+        return map;
+      }
+
+      function renderDayDetails() {
+        if (!state.selectedDay) {
+          elements.calendarDayDetails.hidden = true;
+          return;
+        }
+
+        const byDate = groupItemsByDate();
+        const dayItems = byDate.get(state.selectedDay) || [];
+        const [year, month, day] = state.selectedDay.split("-").map(Number);
+        const label = new Intl.DateTimeFormat("fr-FR", {
+          weekday: "long",
+          day: "numeric",
+          month: "long",
+          year: "numeric",
+        }).format(new Date(year, month - 1, day));
+        elements.calendarDayTitle.textContent =
+          label.charAt(0).toUpperCase() + label.slice(1);
+
+        elements.calendarDayItems.replaceChildren();
+        if (!dayItems.length) {
+          const empty = document.createElement("div");
+          empty.className = "empty-state";
+          const title = document.createElement("strong");
+          title.textContent = "Rien ce jour-là";
+          empty.append(title);
+          elements.calendarDayItems.append(empty);
+        } else {
+          dayItems.forEach((item) => {
+            elements.calendarDayItems.append(renderCard(item));
+          });
+        }
+        elements.calendarDayDetails.hidden = false;
+      }
+
+      function renderCalendar() {
+        const byDate = groupItemsByDate();
+        const year = state.calendarMonth.getFullYear();
+        const month = state.calendarMonth.getMonth();
+        elements.calendarMonthLabel.textContent = `${MONTH_LABELS[month]} ${year}`;
+
+        const firstOfMonth = new Date(year, month, 1);
+        const startOffset = (firstOfMonth.getDay() + 6) % 7;
+        const gridStart = new Date(year, month, 1 - startOffset);
+
+        const today = new Date();
+        const todayKey = dateKey(today);
+
+        elements.calendarGrid.replaceChildren();
+        for (let i = 0; i < 42; i += 1) {
+          const cellDate = new Date(gridStart);
+          cellDate.setDate(gridStart.getDate() + i);
+          const key = dateKey(cellDate);
+
+          const cell = document.createElement("button");
+          cell.type = "button";
+          cell.className = "calendar-day";
+          if (cellDate.getMonth() !== month) cell.classList.add("outside");
+          if (key === todayKey) cell.classList.add("today");
+          if (key === state.selectedDay) cell.classList.add("selected");
+
+          const number = document.createElement("span");
+          number.className = "calendar-day-number";
+          number.textContent = String(cellDate.getDate());
+          cell.append(number);
+
+          const dayItems = byDate.get(key) || [];
+          if (dayItems.length) {
+            const dots = document.createElement("div");
+            dots.className = "calendar-day-dots";
+            const categories = [...new Set(dayItems.map((entry) => entry.category))];
+            categories.forEach((category) => {
+              const dot = document.createElement("span");
+              dot.className = `calendar-dot calendar-dot-${category}`;
+              dots.append(dot);
+            });
+            cell.append(dots);
+          }
+
+          cell.addEventListener("click", () => {
+            state.selectedDay = key;
+            renderCalendar();
+          });
+
+          elements.calendarGrid.append(cell);
+        }
+
+        renderDayDetails();
+      }
+
+      // --- Vue semaine : cours (flux de l'école, via /cours) + rendez-vous et notes datées ---
+      const WEEK_FIRST_HOUR = 7;
+      const WEEK_LAST_HOUR = 21;
+      const HOUR_PX = 44;
+
+      function hhmm(date) {
+        return `${String(date.getHours()).padStart(2, "0")}h${String(date.getMinutes()).padStart(2, "0")}`;
+      }
+
+      async function loadCours(monday) {
+        const key = dateKey(monday);
+        if (state.cours.has(key)) return;
+        try {
+          const data = await request(`/cours?debut=${key}&jours=7`);
+          state.coursConfigure = data.configure !== false;
+          state.cours.set(key, data.cours || []);
+        } catch (error) {
+          state.cours.set(key, []);
+          setStatus(`Cours non chargés : ${error.message}`, "error");
+        }
+        if (state.filter === "week" && dateKey(state.weekStart) === key) renderWeek();
+      }
+
+      function weekEntries(monday) {
+        // Tout ce qui tombe dans la semaine, avec début, fin, type et élément d'origine.
+        const end = new Date(monday);
+        end.setDate(end.getDate() + 7);
+        const entries = [];
+        (state.cours.get(dateKey(monday)) || []).forEach((c) => {
+          entries.push({ kind: "cours", title: c.titre, place: c.lieu, start: new Date(c.debut), end: new Date(c.fin), allDay: c.journee });
+        });
+        state.items.forEach((item) => {
+          if (state.pendingDeletes.has(item.id) || !item.reminder_at) return;
+          if (item.category !== "rendez-vous" && item.category !== "note") return;
+          const start = new Date(item.reminder_at);
+          if (Number.isNaN(start.getTime()) || start < monday || start >= end) return;
+          const text = typeof item.content === "string" ? item.content : item.title || "";
+          const allDay = item.category === "note" || !item.heure;
+          entries.push({
+            kind: item.category, title: item.title || text, place: "", item, allDay,
+            start, end: new Date(start.getTime() + 60 * 60 * 1000),
+          });
+        });
+        return entries;
+      }
+
+      function layoutColumn(events) {
+        // Événements qui se chevauchent : côte à côte, comme dans un agenda.
+        events.sort((a, b) => a.start - b.start || b.end - a.end);
+        let group = [];
+        let groupEnd = 0;
+        const flush = () => {
+          const lanes = [];
+          group.forEach((ev) => {
+            let lane = lanes.findIndex((laneEnd) => laneEnd <= ev.start);
+            if (lane === -1) { lane = lanes.length; lanes.push(0); }
+            lanes[lane] = ev.end;
+            ev.lane = lane;
+          });
+          group.forEach((ev) => { ev.lanes = lanes.length; });
+          group = [];
+        };
+        events.forEach((ev) => {
+          if (group.length && ev.start >= groupEnd) flush();
+          group.push(ev);
+          groupEnd = Math.max(groupEnd, ev.end.getTime());
+        });
+        if (group.length) flush();
+      }
+
+      function eventBlock(ev) {
+        const block = document.createElement("div");
+        block.className = `week-event ${ev.kind}${ev.allDay ? " allday" : ""}`;
+        const title = document.createElement("strong");
+        title.textContent = ev.title;
+        block.append(title);
+        const info = document.createElement("span");
+        info.textContent = ev.allDay ? ev.place : `${hhmm(ev.start)}–${hhmm(ev.end)}${ev.place ? " · " + ev.place : ""}`;
+        if (info.textContent) block.append(info);
+        block.title = `${ev.title}${ev.place ? "\n" + ev.place : ""}`;
+        if (ev.item) {
+          block.addEventListener("click", () => {
+            elements.weekDetailsItems.replaceChildren(renderCard(ev.item));
+            elements.weekDetails.hidden = false;
+          });
+        }
+        return block;
+      }
+
+      function renderWeek() {
+        const monday = state.weekStart;
+        const sunday = new Date(monday);
+        sunday.setDate(sunday.getDate() + 6);
+        const fmt = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short" });
+        elements.weekLabel.textContent = `${fmt.format(monday)} – ${fmt.format(sunday)} ${sunday.getFullYear()}`;
+        loadCours(monday);
+
+        elements.weekHint.hidden = state.coursConfigure;
+        elements.weekHint.textContent =
+          "Cours non affichés : l'adresse de l'emploi du temps (COURS_ICS_URL) n'est pas encore réglée sur Vercel.";
+
+        const entries = weekEntries(monday);
+        const todayKey = dateKey(new Date());
+        const height = (WEEK_LAST_HOUR - WEEK_FIRST_HOUR) * HOUR_PX;
+        const table = elements.weekTable;
+        table.replaceChildren();
+
+        const days = [];
+        table.append(document.createElement("div"));
+        for (let i = 0; i < 7; i += 1) {
+          const day = new Date(monday);
+          day.setDate(day.getDate() + i);
+          days.push(day);
+          const head = document.createElement("div");
+          head.className = "week-head" + (dateKey(day) === todayKey ? " today" : "");
+          head.innerHTML = `${WEEKDAY_LABELS[i]}<strong>${day.getDate()}</strong>`;
+          table.append(head);
+        }
+
+        table.append(document.createElement("div"));
+        days.forEach((day) => {
+          const cell = document.createElement("div");
+          cell.className = "week-allday";
+          entries.filter((ev) => ev.allDay && dateKey(ev.start) === dateKey(day)).forEach((ev) => cell.append(eventBlock(ev)));
+          table.append(cell);
+        });
+
+        const hours = document.createElement("div");
+        hours.className = "week-hours";
+        hours.style.height = `${height}px`;
+        for (let h = WEEK_FIRST_HOUR + 1; h < WEEK_LAST_HOUR; h += 1) {
+          const label = document.createElement("span");
+          label.className = "week-hour-label";
+          label.style.top = `${(h - WEEK_FIRST_HOUR) * HOUR_PX}px`;
+          label.textContent = `${h}h`;
+          hours.append(label);
+        }
+        table.append(hours);
+
+        days.forEach((day) => {
+          const col = document.createElement("div");
+          col.className = "week-col" + (dateKey(day) === todayKey ? " today" : "");
+          col.style.height = `${height}px`;
+          col.style.backgroundSize = `100% ${HOUR_PX}px`;
+          const timed = entries.filter((ev) => !ev.allDay && dateKey(ev.start) === dateKey(day));
+          layoutColumn(timed);
+          timed.forEach((ev) => {
+            const top = ((ev.start.getHours() + ev.start.getMinutes() / 60) - WEEK_FIRST_HOUR) * HOUR_PX;
+            const minutes = (ev.end - ev.start) / 60000;
+            const block = eventBlock(ev);
+            block.style.top = `${Math.max(0, top)}px`;
+            block.style.height = `${Math.max(18, (minutes / 60) * HOUR_PX - 2)}px`;
+            block.style.left = `calc(${(100 / ev.lanes) * ev.lane}% + 2px)`;
+            block.style.right = "auto";
+            block.style.width = `calc(${100 / ev.lanes}% - 4px)`;
+            col.append(block);
+          });
+          if (dateKey(day) === todayKey) {
+            const n = new Date();
+            const pos = ((n.getHours() + n.getMinutes() / 60) - WEEK_FIRST_HOUR) * HOUR_PX;
+            if (pos >= 0 && pos <= height) {
+              const line = document.createElement("div");
+              line.className = "week-now";
+              line.style.top = `${pos}px`;
+              col.append(line);
+            }
+          }
+          table.append(col);
+        });
+      }
+
+      function refreshView() {
+        elements.weekView.hidden = state.filter !== "week";
+        elements.calendarView.hidden = state.filter !== "calendar";
+        elements.grid.hidden = state.filter === "week" || state.filter === "calendar";
+        if (state.filter === "calendar") renderCalendar();
+        else if (state.filter === "week") renderWeek();
+        else renderItems();
+      }
+
+      let loadItemsRequestId = 0;
+
+      async function loadItems(showStatus = true) {
+        const requestId = ++loadItemsRequestId;
+        if (showStatus) setStatus("Chargement...");
+        try {
+          const items = await request("/items");
+          if (requestId !== loadItemsRequestId) return; // réponse obsolète, ignorée
+          state.items = items;
+          refreshView();
+          if (showStatus) setStatus(`${state.items.length} élément(s) chargé(s).`, "success");
+        } catch (error) {
+          if (requestId !== loadItemsRequestId) return;
+          setStatus(error.message, "error");
+        }
+      }
+
+      const UNDO_DELAY_MS = 6000;
+
+      function updateUndoBar() {
+        const count = state.pendingDeletes.size;
+        if (count === 0) {
+          elements.undoBar.hidden = true;
+          return;
+        }
+        elements.undoMessage.textContent =
+          count === 1 ? "Élément supprimé." : `${count} éléments supprimés.`;
+        elements.undoBar.hidden = false;
+      }
+
+      async function finaliseDelete(itemId) {
+        if (!state.pendingDeletes.has(itemId)) return;
+        state.pendingDeletes.delete(itemId);
+        updateUndoBar();
+        try {
+          await request(`/items/${encodeURIComponent(itemId)}`, {
+            method: "DELETE",
+          });
+          state.items = state.items.filter((entry) => entry.id !== itemId);
+          refreshView();
+        } catch (error) {
+          setStatus(error.message, "error");
+          await loadItems(false);
+        }
+      }
+
+      function undoAllPendingDeletes() {
+        if (!state.pendingDeletes.size) return;
+        state.pendingDeletes.forEach(({ timeoutId }) => clearTimeout(timeoutId));
+        state.pendingDeletes.clear();
+        updateUndoBar();
+        refreshView();
+        setStatus("Suppression annulée.", "success");
+      }
+
+      function deleteItem(itemId) {
+        if (state.pendingDeletes.has(itemId)) return;
+
+        const item = state.items.find((entry) => entry.id === itemId);
+        if (!item) return;
+
+        const timeoutId = setTimeout(() => finaliseDelete(itemId), UNDO_DELAY_MS);
+        state.pendingDeletes.set(itemId, { item, timeoutId });
+
+        refreshView();
+        updateUndoBar();
+      }
+
+      function updateFormFields() {
+        const category = elements.category.value;
+        const isList = category === "liste";
+        const isAppointment = category === "rendez-vous";
+        elements.appointmentFields.hidden = !isAppointment;
+        elements.date.disabled = !isAppointment;
+        elements.time.disabled = !isAppointment;
+        elements.listTitleField.hidden = !isList;
+        elements.title.disabled = !isList;
+        elements.contentLabel.textContent = isList ? "Éléments de la liste" : "Contenu";
+        elements.content.placeholder = isList
+          ? "Un élément par ligne, ou séparés par des virgules..."
+          : isAppointment
+            ? "Ex. Rendez-vous chez le dentiste jeudi à 15h"
+            : "Écrivez votre note...";
+      }
+
+      function openModal() {
+        elements.modal.hidden = false;
+        elements.content.focus();
+      }
+
+      function closeModal() {
+        elements.modal.hidden = true;
+        elements.form.reset();
+        state.editingItemId = null;
+        elements.category.disabled = false;
+        elements.modalTitle.textContent = "Ajouter un élément";
+        elements.modalDescription.textContent =
+          "Ajoutez une note, une liste ou un rendez-vous à votre espace.";
+        elements.submitButton.textContent = "Ajouter";
+        updateFormFields();
+      }
+
+      function openEditModal(item) {
+        state.editingItemId = item.id;
+        elements.category.value = item.category;
+        elements.category.disabled = true;
+        updateFormFields();
+
+        if (item.category === "liste") {
+          elements.title.value = item.title || "";
+          const items = Array.isArray(item.content) ? item.content : [];
+          elements.content.value = items.map((entry) => entry.text).join("\n");
+        } else {
+          elements.content.value = item.content || "";
+        }
+
+        if (item.category === "rendez-vous") {
+          elements.date.value = item.date || "";
+          elements.time.value = item.heure || "";
+        }
+
+        elements.modalTitle.textContent = "Modifier l'élément";
+        elements.modalDescription.textContent =
+          "Modifiez le contenu, puis enregistrez.";
+        elements.submitButton.textContent = "Enregistrer";
+        openModal();
+      }
+
+      async function submitManualItem(event) {
+        event.preventDefault();
+        const category = elements.category.value;
+        const rawContent = elements.content.value.trim();
+        if (!rawContent) return;
+
+        const submitButton = elements.submitButton;
+        submitButton.disabled = true;
+
+        try {
+          if (state.editingItemId) {
+            const payload = {};
+            if (category === "liste") {
+              payload.items = rawContent
+                .split(/[\n,;]+/)
+                .map((text) => text.trim())
+                .filter(Boolean);
+              payload.title = elements.title.value.trim() || null;
+            } else {
+              payload.content = rawContent;
+              if (category === "rendez-vous") {
+                if (elements.date.value.trim()) payload.date = elements.date.value.trim();
+                if (elements.time.value.trim()) payload.heure = elements.time.value.trim();
+              }
+            }
+
+            await request(`/items/${encodeURIComponent(state.editingItemId)}`, {
+              method: "PATCH",
+              body: JSON.stringify(payload),
+            });
+            closeModal();
+            setStatus("Élément modifié.", "success");
+          } else {
+            let content = rawContent;
+            if (category === "liste") {
+              content = rawContent
+                .split(/[\n,;]+/)
+                .map((text) => text.trim())
+                .filter(Boolean)
+                .map((text) => ({ text, completed: false }));
+            }
+
+            const payload = { category, content };
+            if (category === "liste" && elements.title.value.trim()) {
+              payload.title = elements.title.value.trim();
+            }
+            if (category === "rendez-vous") {
+              if (elements.date.value.trim()) payload.date = elements.date.value.trim();
+              if (elements.time.value.trim()) payload.heure = elements.time.value.trim();
+            }
+
+            await request("/items", {
+              method: "POST",
+              body: JSON.stringify(payload),
+            });
+            closeModal();
+            setStatus("Élément ajouté.", "success");
+          }
+          await loadItems(false);
+        } catch (error) {
+          setStatus(error.message, "error");
+        } finally {
+          submitButton.disabled = false;
+        }
+      }
+
+      function formatAppointmentDate(item) {
+        if (item.reminder_at) {
+          const date = new Date(item.reminder_at);
+          if (!Number.isNaN(date.getTime())) {
+            const dayLabel = new Intl.DateTimeFormat("fr-FR", {
+              weekday: "long",
+              day: "numeric",
+              month: "long",
+            }).format(date);
+            const timeLabel = new Intl.DateTimeFormat("fr-FR", {
+              hour: "2-digit",
+              minute: "2-digit",
+            }).format(date);
+            const capitalised = dayLabel.charAt(0).toUpperCase() + dayLabel.slice(1);
+            const hadExplicitTime = Boolean(item.heure && item.heure.trim());
+            return hadExplicitTime
+              ? `${capitalised} à ${timeLabel}`
+              : `${capitalised} (heure non précisée, rappel par défaut 9h)`;
+          }
+        }
+        const parts = [];
+        if (item.date) parts.push(item.date);
+        if (item.heure) parts.push(item.heure);
+        return parts.length ? parts.join(" à ") : "date non précisée";
+      }
+
+      function formatNoteDate(item) {
+        if (item.reminder_at) {
+          const date = new Date(item.reminder_at);
+          if (!Number.isNaN(date.getTime())) {
+            const label = new Intl.DateTimeFormat("fr-FR", {
+              weekday: "long",
+              day: "numeric",
+              month: "long",
+            }).format(date);
+            return label.charAt(0).toUpperCase() + label.slice(1);
+          }
+        }
+        return item.date || "";
+      }
+
+      function describeVoiceResult(item) {
+        if (!item) return "Élément supprimé par commande vocale.";
+        if (item.category === "rendez-vous") {
+          return "Rendez-vous enregistré.";
+        }
+        if (item.category === "liste") {
+          return `Liste enregistrée${item.title ? ` « ${item.title} »` : ""}.`;
+        }
+        if (item.category === "note" && item.date) {
+          return `Note enregistrée pour ${formatNoteDate(item)}.`;
+        }
+        return "Note enregistrée.";
+      }
+
+      const VOICE_CONFIRM_TIMEOUT_MS = 45000;
+      let voiceConfirmTimeoutId = null;
+
+      function hideVoiceConfirm() {
+        if (voiceConfirmTimeoutId) {
+          clearTimeout(voiceConfirmTimeoutId);
+          voiceConfirmTimeoutId = null;
+        }
+        elements.voiceConfirmBar.hidden = true;
+      }
+
+      function showVoiceConfirm(item) {
+        if (voiceConfirmTimeoutId) {
+          clearTimeout(voiceConfirmTimeoutId);
+          voiceConfirmTimeoutId = null;
+        }
+
+        elements.voiceConfirmMessage.textContent =
+          `Rendez-vous « ${item.content} » — ${formatAppointmentDate(item)}. C'est la bonne date ?`;
+        elements.voiceConfirmBar.hidden = false;
+
+        const progress = elements.voiceConfirmProgress;
+        progress.style.transition = "none";
+        progress.style.transform = "scaleX(1)";
+        // Force un reflow pour que la transition suivante parte bien de 1.
+        void progress.offsetWidth;
+        progress.style.transition = `transform ${VOICE_CONFIRM_TIMEOUT_MS}ms linear`;
+        progress.style.transform = "scaleX(0)";
+
+        voiceConfirmTimeoutId = setTimeout(() => {
+          voiceConfirmTimeoutId = null;
+          elements.voiceConfirmBar.hidden = true;
+        }, VOICE_CONFIRM_TIMEOUT_MS);
+
+        elements.voiceConfirmYes.onclick = () => {
+          if (voiceConfirmTimeoutId) {
+            clearTimeout(voiceConfirmTimeoutId);
+            voiceConfirmTimeoutId = null;
+          }
+          elements.voiceConfirmMessage.textContent = "Rendez-vous confirmé.";
+          progress.style.transition = "none";
+          progress.style.transform = "scaleX(0)";
+          setTimeout(() => {
+            elements.voiceConfirmBar.hidden = true;
+          }, 600);
+        };
+        elements.voiceConfirmNo.onclick = () => {
+          hideVoiceConfirm();
+          openEditModal(item);
+        };
+      }
+
+      function setupSpeechRecognition() {
+        const SpeechRecognition =
+          window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SpeechRecognition) {
+          elements.micButton.title = "Dictée non disponible dans ce navigateur";
+          elements.micButton.addEventListener("click", () => {
+            setStatus(
+              "La dictée vocale n'est pas disponible dans ce navigateur.",
+              "error",
+            );
+          });
+          return;
+        }
+
+        const recognition = new SpeechRecognition();
+        recognition.lang = "fr-FR";
+        recognition.continuous = false;
+        recognition.interimResults = false;
+
+        recognition.onstart = () => {
+          elements.micButton.classList.add("listening");
+          elements.micButton.setAttribute("aria-label", "Arrêter la dictée");
+          setStatus("Écoute en cours…");
+        };
+
+        recognition.onresult = async (event) => {
+          const transcript = event.results[0][0].transcript.trim();
+          if (!transcript) return;
+          setStatus(`Transcription : « ${transcript} »`);
+          try {
+            const created = await request("/transcribe", {
+              method: "POST",
+              body: JSON.stringify({ text: transcript }),
+            });
+            if (created && created.voice_action === "delete_pending") {
+              // L'élément n'a pas encore été supprimé côté serveur : on
+              // passe par la suppression optimiste habituelle, avec sa
+              // barre « Annuler », pour que la commande vocale reste
+              // corrigeable en cas d'erreur de compréhension.
+              await loadItems(false);
+              deleteItem(created.id);
+              setStatus(
+                "Élément supprimé. Cliquez sur « Annuler » ci-dessous si ce n'est pas ce que vous vouliez.",
+                "success",
+              );
+            } else {
+              setStatus(describeVoiceResult(created), "success");
+              await loadItems(false);
+              if (created && created.category === "rendez-vous") {
+                showVoiceConfirm(created);
+              }
+            }
+          } catch (error) {
+            setStatus(error.message, "error");
+          }
+        };
+
+        recognition.onerror = (event) => {
+          setStatus(`La dictée a échoué : ${event.error}`, "error");
+        };
+
+        recognition.onend = () => {
+          elements.micButton.classList.remove("listening");
+          elements.micButton.setAttribute(
+            "aria-label",
+            "Dicter une transcription",
+          );
+        };
+
+        elements.micButton.addEventListener("click", () => {
+          if (elements.micButton.classList.contains("listening")) {
+            recognition.stop();
+          } else {
+            recognition.start();
+          }
+        });
+      }
+
+      document.querySelectorAll(".tab").forEach((tab) => {
+        tab.addEventListener("click", () => {
+          document.querySelectorAll(".tab").forEach((button) => {
+            button.classList.toggle("active", button === tab);
+          });
+          state.filter = tab.dataset.filter;
+          refreshView();
+        });
+      });
+
+      const moveWeek = (days) => {
+        const next = new Date(state.weekStart);
+        next.setDate(next.getDate() + days);
+        state.weekStart = days === 0 ? mondayOf(new Date()) : next;
+        elements.weekDetails.hidden = true;
+        renderWeek();
+      };
+      document.querySelector("#week-prev").addEventListener("click", () => moveWeek(-7));
+      document.querySelector("#week-next").addEventListener("click", () => moveWeek(7));
+      document.querySelector("#week-today").addEventListener("click", () => moveWeek(0));
+
+      document.querySelector("#refresh-button").addEventListener("click", () => {
+        state.cours.clear();
+        loadItems();
+      });
+      elements.undoButton.addEventListener("click", undoAllPendingDeletes);
+      elements.calendarPrev.addEventListener("click", () => {
+        state.calendarMonth = new Date(
+          state.calendarMonth.getFullYear(),
+          state.calendarMonth.getMonth() - 1,
+          1,
+        );
+        renderCalendar();
+      });
+      elements.calendarNext.addEventListener("click", () => {
+        state.calendarMonth = new Date(
+          state.calendarMonth.getFullYear(),
+          state.calendarMonth.getMonth() + 1,
+          1,
+        );
+        renderCalendar();
+      });
+      elements.calendarToday.addEventListener("click", () => {
+        const today = new Date();
+        state.calendarMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+        state.selectedDay = dateKey(today);
+        renderCalendar();
+      });
+      elements.notificationsButton.addEventListener(
+        "click",
+        activatePushNotifications,
+      );
+      document.querySelector("#add-button").addEventListener("click", openModal);
+      document.querySelector("#close-modal").addEventListener("click", closeModal);
+      document.querySelector("#cancel-modal").addEventListener("click", closeModal);
+      elements.category.addEventListener("change", updateFormFields);
+      elements.form.addEventListener("submit", submitManualItem);
+      elements.modal.addEventListener("click", (event) => {
+        if (event.target === elements.modal) closeModal();
+      });
+      document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && !elements.modal.hidden) closeModal();
+      });
+
+      updateFormFields();
+      setupSpeechRecognition();
+      setupPushNotifications();
+      loadItems();
+    </script>
+  </body>
+</html>
