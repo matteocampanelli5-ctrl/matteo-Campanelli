@@ -1,4 +1,4 @@
-"""API FastAPI pour classer et stocker des transcriptions vocales (Supabase + Vercel)."""
+"""API FastAPI pour ranger et stocker des notes, listes et rendez-vous dictés (Supabase + Vercel)."""
 
 from __future__ import annotations
 
@@ -13,7 +13,6 @@ from typing import Literal
 
 import base64
 
-import anthropic
 import dateparser
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, Header, HTTPException, Response, status
@@ -32,7 +31,6 @@ APPLE_TOUCH_ICON_B64 = "iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAAGG0lEQVR4
 
 load_dotenv()
 
-CLAUDE_MODEL = os.getenv("CLAUDE_MODEL", "claude-sonnet-4-5")
 LOGGER = logging.getLogger("matnot.reminders")
 CRON_SECRET = os.getenv("CRON_SECRET", "")
 # strip() : un espace ou un retour à la ligne copié avec la valeur dans Vercel
@@ -607,307 +605,71 @@ def _insert_item(
     return _insert_item_row(row)
 
 
-def _summarise_existing_items(items: list[dict]) -> str:
-    recent_items = items[-30:]
-    if not recent_items:
-        return "(aucun élément existant)"
-
-    summary_lines = []
-    for item in reversed(recent_items):
-        content = item.get("content", "")
-        if isinstance(content, list):
-            # Liste complète (pas seulement un extrait) : indispensable pour
-            # que le modèle puisse recopier fidèlement les éléments restants
-            # quand on lui demande de n'en retirer qu'un seul.
-            preview = " | ".join(
-                str(entry.get("text", ""))[:60]
-                for entry in content
-                if isinstance(entry, dict) and entry.get("text")
-            )
-        else:
-            preview = str(content).strip()
-        preview = preview[:400] or "(vide)"
-
-        fields = [f"id={item.get('id', '')}", f"category={item.get('category', '')}"]
-        if item.get("title"):
-            fields.append(f"title={str(item['title'])[:80]}")
-        fields.append(f"aperçu={preview}")
-        if item.get("date"):
-            fields.append(f"date={item['date']}")
-        if item.get("heure"):
-            fields.append(f"heure={item['heure']}")
-        summary_lines.append("- " + " | ".join(fields))
-    return "\n".join(summary_lines)
+_LIST_START = re.compile(
+    r"^\s*(?:(?:une?|ma|la|les)\s+)?(liste|courses)\b[\s:,-]*"
+    r"(?:(?:de|des|du|pour)\s+(?:les\s+)?|d'|à\s+faire\s*:?\s*)?(.*)$",
+    flags=re.IGNORECASE | re.DOTALL,
+)
 
 
-def _clean_model_value(value: object) -> str | None:
-    if not isinstance(value, str):
-        return None
-    cleaned = value.strip()
-    if not cleaned or cleaned.lower() in {"null", "none", "aucun", "aucune"}:
-        return None
-    return cleaned
+def _classify_locally(text: str) -> dict:
+    """Range une phrase dictée sans IA, avec des règles simples.
 
+    - commence par « liste » ou « courses » : liste (éléments séparés par des
+      virgules, des points-virgules, « et » ou des retours à la ligne) ;
+    - contient une date ET une heure : rendez-vous ;
+    - sinon : note, avec sa date si une date est dite.
+    Pas de modification ni de suppression à la voix : Jarvis s'en charge.
+    """
+    source = text.strip()
+    date_value, heure_value = _extract_appointment_details(source)
 
-def _extract_model_items(value: object) -> list[str] | None:
-    if not isinstance(value, list):
-        return None
-    items = []
-    for entry in value:
-        if isinstance(entry, str):
-            item_text = entry
-        elif isinstance(entry, dict):
-            item_text = entry.get("text", entry.get("content", ""))
-        else:
-            item_text = ""
-        cleaned = _clean_model_value(item_text)
-        if not cleaned:
-            return None
-        items.append(cleaned)
-    return items
+    list_match = _LIST_START.match(source)
+    if list_match:
+        rest = list_match.group(2).strip(" :-")
+        title = "Courses" if list_match.group(1).lower() == "courses" else "Liste"
+        if ":" in rest:
+            # « liste des courses : lait, pain » ou « courses de demain : pain » :
+            # ce qui précède les deux-points précise le titre.
+            head, rest = (part.strip() for part in rest.split(":", 1))
+            if head and title == "Liste":
+                title = head[:1].upper() + head[1:]
+            elif head:
+                title = f"{title} — {head}"
+        parts = re.split(r"(?:\r?\n|[;,]|\s+et\s+)", rest, flags=re.IGNORECASE)
+        items = []
+        for part in parts:
+            cleaned = re.sub(r"^\s*(?:[-*•]|\d+[.)])\s*", "", part).strip(" .")
+            if cleaned:
+                items.append(cleaned[:1].upper() + cleaned[1:])
+        if items:
+            return {
+                "category": "liste",
+                "text": None,
+                "title": title,
+                "items": items,
+                "date": None,
+                "heure": None,
+            }
 
-
-def _extract_classification(response_data: object, source_text: str) -> dict | None:
-    if not isinstance(response_data, dict):
-        return None
-    parsed_content = response_data
-
-    category = parsed_content.get("category")
-    allowed_categories = ("note", "liste", "rendez-vous")
-    if category not in allowed_categories:
-        return None
-
-    action = parsed_content.get("action", "create")
-    if not isinstance(action, str) or action not in {"create", "update", "delete"}:
-        return None
-
-    raw_item_id = parsed_content.get("item_id")
-    if raw_item_id is not None and not isinstance(raw_item_id, str):
-        return None
-    item_id = _clean_model_value(raw_item_id)
-    if action in {"update", "delete"} and not item_id:
-        return None
-    if action == "create" and item_id:
-        return None
-
-    if action == "delete":
+    if date_value and heure_value:
         return {
-            "action": "delete",
-            "item_id": item_id,
-            "category": category,
-            "text": None,
+            "category": "rendez-vous",
+            "text": source,
             "title": None,
             "items": [],
-            "date": None,
-            "heure": None,
+            "date": date_value,
+            "heure": heure_value,
         }
 
-    raw_text = parsed_content.get("text", parsed_content.get("content"))
-    if raw_text is not None and not isinstance(raw_text, str):
-        return None
-    cleaned_text = _clean_model_value(raw_text)
-    if action == "create" and category != "liste" and not cleaned_text:
-        return None
-
-    raw_items = parsed_content.get("items", [])
-    if raw_items is None and action == "update":
-        items = []
-    else:
-        items = _extract_model_items(raw_items)
-    if items is None:
-        return None
-    if action == "create" and category == "liste" and not items:
-        return None
-    if category != "liste" and items:
-        return None
-
-    raw_title = parsed_content.get("title")
-    if raw_title is not None and not isinstance(raw_title, str):
-        return None
-    title = _clean_model_value(raw_title)
-    if category != "liste" and title:
-        return None
-
-    raw_date = parsed_content.get("date")
-    raw_heure = parsed_content.get("heure")
-    if raw_date is not None and not isinstance(raw_date, str):
-        return None
-    if raw_heure is not None and not isinstance(raw_heure, str):
-        return None
-
-    extracted_date, extracted_heure = _extract_appointment_details(source_text)
-    date_value = _clean_model_value(raw_date)
-    heure_value = _clean_model_value(raw_heure)
-    if action == "create":
-        date_value = date_value or extracted_date
-        heure_value = heure_value or extracted_heure
-
     return {
-        "action": action,
-        "item_id": item_id,
-        "category": category,
-        "text": cleaned_text,
-        "title": (
-            title or "Liste"
-            if category == "liste" and action == "create"
-            else title
-        ),
-        "items": items,
+        "category": "note",
+        "text": source,
+        "title": None,
+        "items": [],
         "date": date_value or None,
-        "heure": heure_value or None,
+        "heure": None,
     }
-
-
-def _classify_with_claude(text: str, existing_items: list[dict] | None = None) -> dict:
-    api_key = os.getenv("ANTHROPIC_API_KEY")
-    if not api_key:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="La clé ANTHROPIC_API_KEY n'est pas configurée.",
-        )
-
-    existing_summary = _summarise_existing_items(existing_items or [])
-    prompt = f"""
-Analyse et nettoie cette transcription vocale française.
-
-Retourne uniquement un objet JSON valide, sans markdown ni explication, avec
-exactement cette structure :
-{{
-  "action": "create" | "update" | "delete",
-  "item_id": "id de l'élément concerné, ou null",
-  "category": "note" | "liste" | "rendez-vous",
-  "text": "texte principal reformulé proprement, ou null si inchangé",
-  "title": "titre court de la liste, ou null si inchangé",
-  "items": ["élément 1", "élément 2"],
-  "date": "date prononcée (note ou rendez-vous) ou null si absente/inchangée",
-  "heure": "heure prononcée (rendez-vous) ou null si absente/inchangée"
-}}
-
-Règles :
-- Utilise "create" pour une nouvelle entrée.
-- Utilise "update" uniquement si la transcription contient une intention
-  explicite de correction ou modification d'un élément déjà créé, avec un
-  verbe ou une tournure comme « modifie », « change », « déplace », « corrige »,
-  « en fait c'est plutôt », « non finalement », et que la description
-  correspond clairement à un élément existant ci-dessous.
-- Un élément qui ressemble à un élément existant n'est PAS automatiquement une
-  modification : si la transcription indique explicitement qu'il s'agit d'un
-  élément supplémentaire ou distinct (mots comme « deuxième », « un autre »,
-  « un nouveau », « un troisième », « encore un », « un second »), utilise
-  "create", même si la description est très proche d'un élément déjà présent.
-  Exemple : après avoir créé « Cours avec Ilan » le jeudi, la phrase « j'ai un
-  deuxième cours avec Ilan lundi » doit créer un NOUVEAU rendez-vous, pas
-  modifier celui du jeudi. En revanche, « corrige le cours avec Ilan, il est
-  lundi » (sans « deuxième », « un autre », etc.) doit modifier le rendez-vous
-  existant.
-- En cas de doute entre "create" et "update", privilégie "create" : il vaut
-  mieux créer une entrée en trop que corrompre la mauvaise par erreur.
-- Utilise "delete" UNIQUEMENT si la transcription indique clairement que
-  l'élément entier (toute la liste, toute la note ou tout le rendez-vous)
-  doit être supprimé ou annulé (par exemple « annule le rendez-vous chez le
-  dentiste », « supprime la note sur les courses », « efface la liste
-  voyage »), et qu'elle correspond clairement à un élément existant
-  ci-dessous. Pour "delete", seuls "action", "item_id" et "category"
-  comptent ; laisse les autres champs à null ou [].
-- ATTENTION : quand la transcription ne parle que d'UN SEUL élément À
-  L'INTÉRIEUR d'une liste existante (par exemple « c'est bon pour le lait de
-  la liste », « j'ai fini les courses pour le pain », « retire les œufs de la
-  liste », « coche la pomme »), ce n'est JAMAIS un "delete" — "delete"
-  supprimerait TOUTE la liste. C'est une "update" de la liste concernée :
-  renvoie "item_id" = l'identifiant de cette liste, et "items" = la liste
-  COMPLÈTE de ses éléments restants (recopie tous les éléments existants
-  listés ci-dessous dans « Éléments existants », dans le même ordre, sauf
-  celui qui vient d'être terminé/retiré). Exemple : la liste « Courses »
-  contient « Lait », « Pain », « Œufs » et l'utilisateur dit « c'est bon pour
-  le lait » → "action"="update", "item_id"=<id de la liste Courses>,
-  "items"=["Pain", "Œufs"]. Si retirer cet élément viderait complètement la
-  liste (c'était le seul élément restant), utilise alors "delete" pour
-  supprimer la liste entière, puisqu'elle n'a plus de raison d'exister.
-- Si aucun élément ne correspond clairement, ou si l'intention est ambiguë,
-  utilise "create" par défaut. Il vaut mieux créer une nouvelle entrée que
-  modifier ou supprimer la mauvaise.
-- Pour "update", renvoie uniquement les champs qui changent réellement.
-  Pour un rendez-vous, mets "text", "date" ou "heure" à null lorsqu'ils ne
-  changent pas afin de ne pas écraser la valeur existante. "item_id" doit
-  toujours être l'identifiant exact fourni ci-dessous.
-- Supprime les tics de langage et répétitions orales comme « euh », « du coup »,
-  « oué », « donc » et « il faut que il faut que ».
-- Pour une note, écris une phrase courte, naturelle et utile, souvent à
-  l'infinitif. Exemple : « il faut que il faut que j'aille faire les courses
-  et que j'achète des crêpes et de la farine » devient
-  « Acheter des crêpes et de la farine ».
-- Pour une note, si la transcription contient une expression temporelle
-  (« demain », « lundi », « la semaine prochaine », « ce soir », etc.), NE LA
-  LAISSE PAS dans le texte de la note : mets-la dans le champ "date", exactement
-  telle qu'elle a été prononcée (ne la convertis jamais toi-même en un jour ou
-  une date précise, tu ne connais pas la date du jour actuel). Le texte de la
-  note doit rester une action courte, sans référence temporelle. Exemple :
-  « appeler la banque demain » donne "text" = « Appeler la banque » et
-  "date" = « demain ». Si la note ne contient aucune expression temporelle,
-  laisse "date" à null.
-- Pour une liste de courses, d'objectifs ou de tâches, mets chaque élément
-  distinct dans "items", sans les regrouper dans une phrase. Donne à la liste
-  un titre court dans "title". Conserve dans le titre les informations utiles
-  comme « demain ». Exemple : « oué du coup demain faut que j'aille faire les
-  courses et que je prenne du pain du nutella des oeufs » donne le titre
-  « Courses — demain » et les éléments « Pain », « Nutella », « Œufs ».
-- Pour un rendez-vous, "text" doit être une phrase courte comme
-  « Rendez-vous chez le coiffeur », sans la date, l'heure ni les mots parasites.
-- Pour "date" et "heure" (rendez-vous ET note), extrais les expressions telles
-  qu'elles sont prononcées (« demain », « jeudi », « 17h30 »). Ne convertis
-  jamais une date relative en date calendrier toi-même, l'application s'en
-  charge. Mets null si l'information est absente.
-- Pour une note ou un rendez-vous, "items" doit être [] et "title" doit être
-  null.
-
-Éléments existants récents (référence uniquement, ne les modifie pas sans
-intention explicite) :
-{existing_summary}
-
-Transcription :
-{text}
-""".strip()
-
-    try:
-        client = anthropic.Anthropic(api_key=api_key)
-        response = client.messages.create(
-            model=CLAUDE_MODEL,
-            max_tokens=1024,
-            extra_body={"temperature": 0.1},
-            system="Tu es un classificateur strict. Tu ne retournes qu'un JSON valide.",
-            messages=[{"role": "user", "content": prompt}],
-        )
-    except anthropic.APIError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail="Impossible de contacter le service Claude.",
-        ) from exc
-
-    model_content = "".join(
-        block.text
-        for block in response.content
-        if getattr(block, "type", None) == "text"
-        and isinstance(getattr(block, "text", None), str)
-    ).strip()
-    model_content = re.sub(
-        r"^```(?:json)?\s*|\s*```$", "", model_content, flags=re.IGNORECASE | re.DOTALL
-    ).strip()
-    try:
-        response_data = json.loads(model_content)
-    except json.JSONDecodeError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail="Claude a renvoyé une réponse JSON invalide.",
-        ) from exc
-
-    classification = _extract_classification(response_data, text)
-    if classification is None:
-        LOGGER.warning("Classification invalide, réponse brute : %s", response_data)
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail="La réponse de Claude ne contient pas une classification structurée valide.",
-        )
-    return classification
 
 
 def _apply_update(item: dict, update_fields: dict[str, object]) -> None:
@@ -1280,56 +1042,14 @@ def update_checklist_item(item_id: str, item_index: int, update: ChecklistItemUp
     dependencies=[Depends(_require_api_key)],
 )
 def transcribe(request: TranscriptionRequest) -> dict:
-    source_text = request.text.strip()
-    existing_items = _fetch_items()
-    classification = _classify_with_claude(source_text, existing_items)
-
+    """Enregistre une phrase dictée ou tapée, rangée sans IA (voir
+    `_classify_locally`). Ne modifie ni ne supprime jamais un élément existant."""
+    classification = _classify_locally(request.text)
     category = classification["category"]
-    if classification["action"] == "delete":
-        item = _fetch_item(classification["item_id"])
-        if item is not None and item.get("category") == category:
-            # On NE supprime PAS tout de suite : on renvoie l'élément tel
-            # quel, marqué "delete_pending", et c'est le front-end qui lance
-            # la suppression optimiste avec barre d'annulation (6 secondes),
-            # exactement comme pour un clic manuel sur « Supprimer ». Ainsi,
-            # une commande vocale mal comprise reste annulable.
-            item["voice_action"] = "delete_pending"
-            return item
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Impossible de trouver l'élément à supprimer.",
-        )
-
-    if classification["action"] == "update":
-        update_fields: dict[str, object] = {}
-        if classification["text"] is not None:
-            update_fields["content"] = classification["text"]
-        if classification["date"] is not None:
-            update_fields["date"] = classification["date"]
-        if classification["heure"] is not None:
-            update_fields["heure"] = classification["heure"]
-        if category == "liste":
-            if classification["items"]:
-                update_fields["items"] = classification["items"]
-            if classification["title"] is not None:
-                update_fields["title"] = classification["title"]
-
-        item = _fetch_item(classification["item_id"])
-        if item is not None and item.get("category") == category:
-            if not update_fields:
-                raise HTTPException(
-                    status_code=status.HTTP_502_BAD_GATEWAY,
-                    detail="Claude a identifié une modification sans nouvelle valeur à appliquer.",
-                )
-            _apply_update(item, update_fields)
-            return _update_item_row(item)
-
     if category == "liste":
         content = [{"text": item_text, "completed": False} for item_text in classification["items"]]
-        if not content:
-            content = _normalise_list_content(classification["text"] or source_text)
     else:
-        content = classification["text"] or source_text
+        content = classification["text"]
 
     return _insert_item(
         category,
